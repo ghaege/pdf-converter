@@ -34,7 +34,7 @@ public class ConversionController {
   // constructor injection
   public ConversionController(ConverterService converterService) {
     this.converterService = converterService;
-    this.targetFormat = DefaultDocumentFormatRegistry.getFormatByExtension("pdf");
+    this.targetFormat = DefaultDocumentFormatRegistry.PDF;
   }
 
   @Operation(summary = "Converts the incoming document to a pdf and returns it.")

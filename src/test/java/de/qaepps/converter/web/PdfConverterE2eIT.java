@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Arrays;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -16,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -23,7 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
@@ -53,23 +53,55 @@ class PdfConverterE2eIT {
   }
 
   @Container
-  public static GenericContainer<?> appContainer = new GenericContainer(
+  private static GenericContainer<?> appContainer = new GenericContainer(
       DockerImageName.parse(PDF_CONVERTER_IMAGE))
       .withExposedPorts(EXPOSED_PORT)
       .waitingFor(Wait.forLogMessage(".*Started PdfConverterApplication.*", 1));
+
+  @Test
+  void playWithRestClient() throws Exception {
+    Resource file = new ClassPathResource("/officefiles/any.docx");
+    HttpHeaders fileHeaders = new HttpHeaders();
+    fileHeaders.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+    fileHeaders.setContentDispositionFormData("file", file.getFilename());
+
+    MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+    parts.add("file", new HttpEntity<>(file, fileHeaders));
+
+    // test
+    ResponseEntity<byte[]> response = RestClient.create().post()
+        .uri(getUrl())
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(parts)
+        .retrieve()
+        .toEntity(byte[].class);
+
+    // validate
+    assertNotNull(response);
+    assertNotNull(response.getBody());
+    assertThat(response.getStatusCode(), is(HttpStatus.OK));
+
+    saveContentToFile("any.docx", response.getBody());
+  }
 
   @ParameterizedTest
   @ValueSource(strings = {"any.docx", "any.dotx", "any.xlsx", "any.xltx"})
   @DisplayName("should convert office docs to pdf")
   void convertOfficeDocsToPdf(String filename) throws Exception {
     // prepare
-    HttpEntity<MultiValueMap<String, Object>> requestEntity = createRequestEntity("/officefiles/" + filename);
+    MultiValueMap<String, Object> parts = createParts("/officefiles/" + filename);
 
     // test
-    ResponseEntity<byte[]> response = new RestTemplate().postForEntity(getUrl(), requestEntity, byte[].class);
+    ResponseEntity<byte[]> response = RestClient.create().post()
+        .uri(getUrl())
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(parts)
+        .retrieve()
+        .toEntity(byte[].class);
 
     // validate
     assertNotNull(response);
+    assertNotNull(response.getBody());
     assertThat(response.getStatusCode(), is(HttpStatus.OK));
 
     saveContentToFile(filename, response.getBody());
@@ -80,13 +112,19 @@ class PdfConverterE2eIT {
   @DisplayName("should convert textfiles to pdf")
   void convertTextDocsToPdf(String filename) throws Exception {
     // prepare
-    HttpEntity<MultiValueMap<String, Object>> requestEntity = createRequestEntity("/textfiles/" + filename);
+    MultiValueMap<String, Object> parts = createParts("/textfiles/" + filename);
 
     // test
-    ResponseEntity<byte[]> response = new RestTemplate().postForEntity(getUrl(), requestEntity, byte[].class);
+    ResponseEntity<byte[]> response = RestClient.create().post()
+        .uri(getUrl())
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(parts)
+        .retrieve()
+        .toEntity(byte[].class);
 
     // validate
     assertNotNull(response);
+    assertNotNull(response.getBody());
     assertThat(response.getStatusCode(), is(HttpStatus.OK));
 
     saveContentToFile(filename, response.getBody());
@@ -96,35 +134,43 @@ class PdfConverterE2eIT {
   @DisplayName("should convert docx to pdf 500 times")
   void stressConverter() {
     // prepare
-    HttpEntity<MultiValueMap<String, Object>> requestEntity = createRequestEntity("/officefiles/" + "any.docx");
+    MultiValueMap<String, Object> parts = createParts("/officefiles/" + "any.docx");
 
     // test
     int limit = 500;
-    RestTemplate restTemplate = new RestTemplate();
+    RestClient restClient = RestClient.create();
     ResponseEntity<byte[]> response;
     LOG.info("stress pdf-converter with {} conversions", limit);
     for (int i = 0; i < limit; i++) {
       long started = System.currentTimeMillis();
-      response = restTemplate.postForEntity(getUrl(), requestEntity, byte[].class);
+      response = restClient.post()
+          .uri(getUrl())
+          .contentType(MediaType.MULTIPART_FORM_DATA)
+          .body(parts)
+          .retrieve()
+          .toEntity(byte[].class);
       LOG.info("conversion no {} took {} millis", i, System.currentTimeMillis() - started);
 
       assertNotNull(response);
+      assertNotNull(response.getBody());
       assertThat(response.getStatusCode(), is(HttpStatus.OK));
     }
   }
 
-  private HttpEntity<MultiValueMap<String, Object>> createRequestEntity(String fileName) {
-    MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-    body.add("file", new ClassPathResource(fileName));
+  private MultiValueMap<String, Object> createParts(String fileName) {
+    Resource file = new ClassPathResource(fileName);
+    MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+    parts.add("file", new HttpEntity<>(file, createHeaders(fileName)));
 
-    return new HttpEntity<>(body, createHeaders());
+    return parts;
   }
 
-  private HttpHeaders createHeaders() {
-    HttpHeaders headers = new HttpHeaders();
-    headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-    headers.setAccept(Arrays.asList(MediaType.APPLICATION_OCTET_STREAM));
-    return headers;
+  private HttpHeaders createHeaders(String filename) {
+    HttpHeaders fileHeaders = new HttpHeaders();
+    fileHeaders.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+    fileHeaders.setContentDispositionFormData("file", filename);
+
+    return fileHeaders;
   }
 
   private void saveContentToFile(String filename, byte[] content) throws IOException {

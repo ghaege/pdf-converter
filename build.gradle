@@ -1,7 +1,9 @@
+import java.text.SimpleDateFormat
+
 plugins {
 	id 'java'
 	id 'idea'
-    id 'org.springframework.boot' version '4.0.0'        // https://plugins.gradle.org/plugin/org.springframework.boot
+    id 'org.springframework.boot' version '4.2.1'        // https://plugins.gradle.org/plugin/org.springframework.boot
                                                          // https://docs.spring.io/spring-boot/docs/current/gradle-plugin/reference/htmlsingle/
     id 'io.spring.dependency-management' version '1.1.7' // https://plugins.gradle.org/plugin/io.spring.dependency-management
 }
@@ -9,7 +11,7 @@ plugins {
 // artifact
 group = 'de.qaepps'
 description = 'PdfConverter - Rest Api'
-version = '1.0.9'
+version = '1.0.10'
 
 java {
     toolchain {
@@ -21,14 +23,14 @@ repositories {
 	mavenCentral()
 }
 
-// fresh versions from 2025.12
+// fresh versions from 2026.12
 ext {
-    jodconverterVersion = '4.4.11'   // @see https://mvnrepository.com/artifact/org.jodconverter/jodconverter-local
-    openApiVersion = '3.0.0'         // @see https://mvnrepository.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui
-    commonsIoVersion = '2.21.0'      // @see https://mvnrepository.com/artifact/commons-io/commons-io
-    jaxbVersion = '4.0.6'            // @see https://mvnrepository.com/artifact/org.glassfish.jaxb/jaxb-runtime
-    testcontainersVersion = '1.21.3' // @see https://mvnrepository.com/artifact/org.testcontainers/testcontainers
-    snakeyamlVersion = '2.5'         // @see https://mvnrepository.com/artifact/org.yaml/snakeyaml
+    jodconverterVersion = '5.1.1'    // @see https://mvnrepository.com/artifact/org.jodconverter/jodconverter-local
+    openApiVersion = '3.3.0'         // @see https://mvnrepository.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui
+    commonsIoVersion = '2.22.0'      // @see https://mvnrepository.com/artifact/commons-io/commons-io
+    jaxbVersion = '4.0.10'           // @see https://mvnrepository.com/artifact/org.glassfish.jaxb/jaxb-runtime
+    testcontainersVersion = '2.0.5'  // @see https://mvnrepository.com/artifact/org.testcontainers/testcontainers
+    snakeyamlVersion = '2.7'         // @see https://mvnrepository.com/artifact/org.yaml/snakeyaml
 }
 
 dependencies {
@@ -45,7 +47,7 @@ dependencies {
     implementation "org.yaml:snakeyaml:$snakeyamlVersion"
 
     testImplementation 'org.junit.platform:junit-platform-launcher'
-    testImplementation "org.testcontainers:junit-jupiter:$testcontainersVersion"
+    testImplementation "org.testcontainers:testcontainers-junit-jupiter:$testcontainersVersion"
     testImplementation "org.testcontainers:testcontainers:$testcontainersVersion"
     testImplementation('org.springframework.boot:spring-boot-starter-test') {
         exclude group: 'org.junit.vintage', module: 'junit-vintage-engine'
@@ -64,7 +66,7 @@ bootJar {
 		attributes(
 				'Start-Class': 'de.qaepps.converter.PdfConverterApplication',
 				'Built-By': System.properties['user.name'],
-				'Build-Timestamp': new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ").format(new Date()),
+				'Build-Timestamp': new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ").format(new Date()),
 				'Implementation-Title': 'PdfConverter',
 				'Implementation-Version': archiveVersion,
 		)

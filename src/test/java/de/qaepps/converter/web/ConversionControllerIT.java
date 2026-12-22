@@ -52,7 +52,7 @@ class ConversionControllerIT {
         .standaloneSetup(conversionController)
         .build();
 
-    targetMimeType = DefaultDocumentFormatRegistry.getFormatByExtension("pdf").getMediaType();
+    targetMimeType = DefaultDocumentFormatRegistry.PDF.getMediaType();
   }
 
   @ParameterizedTest
